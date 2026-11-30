@@ -7,7 +7,8 @@ import { redirect, RedirectType } from "next/navigation";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import type { Currency } from "@/db/schema";
-import { currentSession, currentUserId } from "@/lib/auth";
+import { currentSession, currentUserId, requireSession } from "@/lib/auth";
+import { newCaptureToken } from "@/lib/capture";
 import { createStarterData } from "@/lib/starter-data";
 import { createGuest, destroyGuest, GuestLimitError, guestModeEnabled } from "@/lib/guest";
 import { isDollarType, lookupRate, type RateSide } from "@/lib/dollar";
@@ -87,7 +88,8 @@ type OwnedTable =
   | typeof s.debtPayments
   | typeof s.wishProjects
   | typeof s.wishItems
-  | typeof s.wishSteps;
+  | typeof s.wishSteps
+  | typeof s.capturedExpenses;
 
 /** Condición para tocar una fila por id: además tiene que ser del usuario. */
 const mine = (table: OwnedTable, rowId: number, userId: number) =>
@@ -771,3 +773,56 @@ export const toggleMethodArchived = action(async (f, userId) => {
     .set({ archived: sql`not ${s.paymentMethods.archived}` })
     .where(mine(s.paymentMethods, id(f), userId));
 });
+
+// ---------- Compras por confirmar (atajo del iPhone) ----------
+
+/** Crea el gasto con lo que completaste y marca la compra como confirmada. */
+export const confirmCapture = action(async (f, userId) => {
+  const captureId = id(f);
+  const [captured] = await db
+    .select()
+    .from(s.capturedExpenses)
+    .where(and(mine(s.capturedExpenses, captureId, userId), eq(s.capturedExpenses.status, "pendiente")));
+  if (!captured) throw new FormError("Esta compra ya se confirmó o se descartó");
+  const values = await expenseValues(f, userId);
+  const n = installmentCount(f);
+  await db.transaction(async (tx) => {
+    const [expense] = await tx
+      .insert(s.expenses)
+      .values({ ...values, userId, installments: n })
+      .returning();
+    if (n > 1) {
+      await tx.insert(s.installmentPlans).values({ ...planValues(f, values, n), userId, expenseId: expense.id });
+    }
+    // Si otra pestaña la confirmó en el medio, se deshace todo: un comprobante, un gasto.
+    const done = await tx
+      .update(s.capturedExpenses)
+      .set({ status: "confirmada", expenseId: expense.id })
+      .where(and(mine(s.capturedExpenses, captureId, userId), eq(s.capturedExpenses.status, "pendiente")))
+      .returning({ id: s.capturedExpenses.id });
+    if (done.length === 0) throw new FormError("Esta compra ya se confirmó o se descartó");
+  });
+  return "/por-confirmar";
+});
+
+export const discardCapture = action(async (f, userId) => {
+  await db
+    .update(s.capturedExpenses)
+    .set({ status: "descartada" })
+    .where(and(mine(s.capturedExpenses, id(f), userId), eq(s.capturedExpenses.status, "pendiente")));
+  return "/por-confirmar";
+});
+
+/**
+ * Token nuevo para el atajo del iPhone. Reemplaza al anterior, que deja de funcionar.
+ * Se devuelve una sola vez: en la base queda solo el hash.
+ */
+export async function createCaptureToken(): Promise<{ token?: string; error?: string }> {
+  const session = await requireSession();
+  // El invitado vive en otra base: el atajo no lo encontraría.
+  if (session.role !== "user") return { error: "El atajo no está disponible en el modo invitado." };
+  const { token, hash } = newCaptureToken();
+  await db.update(s.users).set({ captureTokenHash: hash }).where(eq(s.users.id, session.userId));
+  revalidatePath("/ajustes");
+  return { token };
+}

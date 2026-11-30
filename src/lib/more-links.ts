@@ -1,6 +1,7 @@
-import { CalendarClock, CreditCard, HandCoins, Heart, Settings, Wallet } from "lucide-react";
+import { CalendarClock, CreditCard, HandCoins, Heart, Inbox, Settings, Wallet } from "lucide-react";
 
 export const MORE_LINKS = [
+  { href: "/por-confirmar", label: "Por confirmar", hint: "Compras que mandaste desde el iPhone", icon: Inbox },
   { href: "/fijos", label: "Fijos", hint: "Suscripciones y cuentas", icon: CalendarClock },
   { href: "/cuotas", label: "Cuotas", hint: "Lo comprometido a futuro", icon: CreditCard },
   { href: "/wishlist", label: "Wishlist", hint: "Compras futuras paso a paso", icon: Heart },

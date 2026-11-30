@@ -1,11 +1,13 @@
 import { asc, eq } from "drizzle-orm";
 import { Download, Plus } from "lucide-react";
+import Link from "next/link";
 import { saveCategory, saveDollarType, saveMethod, toggleCategoryArchived, toggleMethodArchived } from "@/app/actions";
 import { ActionButton, ActionForm, EditSheet, Field, Sheet } from "@/components/forms";
 import { PageTitle, SectionTitle } from "@/components/ui";
 import { db } from "@/db";
-import { categories, paymentMethods } from "@/db/schema";
-import { currentUserId } from "@/lib/auth";
+import { categories, paymentMethods, users } from "@/db/schema";
+import { CaptureToken } from "@/components/capture-token";
+import { currentUserId, requireSession } from "@/lib/auth";
 import { DOLLAR_TYPES, getDollarType, todayRates } from "@/lib/dollar";
 import { currentMonth, money, monthName } from "@/lib/format";
 import { availableMonths } from "@/lib/queries";
@@ -45,7 +47,8 @@ function MethodFields({ method }: { method?: typeof paymentMethods.$inferSelect 
 
 export default async function SettingsPage() {
   const userId = await currentUserId();
-  const [cats, methods, dollarType, rates, months] = await Promise.all([
+  const session = await requireSession();
+  const [cats, methods, dollarType, rates, months, [account]] = await Promise.all([
     db
       .select()
       .from(categories)
@@ -59,6 +62,9 @@ export default async function SettingsPage() {
     getDollarType(userId),
     todayRates(),
     availableMonths(userId),
+    session.role === "user"
+      ? db.select({ captureTokenHash: users.captureTokenHash }).from(users).where(eq(users.id, userId))
+      : Promise.resolve([]),
   ]);
 
   const edit = (title: string, children: React.ReactNode) => <EditSheet title={title}>{children}</EditSheet>;
@@ -159,6 +165,67 @@ export default async function SettingsPage() {
           </p>
         </ActionForm>
       </div>
+
+      <div id="atajo" className="scroll-mt-4">
+        <SectionTitle>Atajo del iPhone</SectionTitle>
+      </div>
+      {session.role === "guest" ? (
+        <p className="card text-sm text-muted">El atajo para cargar comprobantes no está disponible en el modo invitado.</p>
+      ) : (
+        <div className="card space-y-4">
+          <p className="text-sm">
+            Con un comprobante en pantalla (un pago con QR, una transferencia), tocás dos veces la parte de atrás del iPhone y
+            la compra llega a <Link href="/por-confirmar" className="underline">Por confirmar</Link>, con el monto, el
+            destinatario y la fecha que se puedan leer.
+          </p>
+          <p className="text-xs text-muted">
+            {account?.captureTokenHash ? "El atajo está configurado." : "Todavía no configuraste el atajo."}
+          </p>
+          <CaptureToken configured={!!account?.captureTokenHash} />
+          <details className="text-sm">
+            <summary className="cursor-pointer font-medium">Cómo armar el atajo</summary>
+            <ol className="mt-3 list-decimal space-y-2 pl-5 text-muted">
+              <li>Generá el token y dejá esta pantalla abierta para copiar los datos.</li>
+              <li>
+                En la app <span className="text-ink">Atajos</span>, creá un atajo nuevo llamado &quot;Nightspend&quot; y agregá
+                estas acciones en orden:
+                <ol className="mt-2 list-[lower-alpha] space-y-1.5 pl-5">
+                  <li>
+                    <span className="text-ink">Hacer captura de pantalla</span>.
+                  </li>
+                  <li>
+                    <span className="text-ink">Extraer texto de la imagen</span>, con la captura.
+                  </li>
+                  <li>
+                    <span className="text-ink">Obtener ubicación actual</span> (opcional, para guardar dónde fue la compra).
+                  </li>
+                  <li>
+                    <span className="text-ink">Obtener contenido de URL</span>: pegá la dirección, elegí método{" "}
+                    <span className="text-ink">POST</span>, agregá el encabezado{" "}
+                    <span className="text-ink">Authorization</span> con el valor copiado, y en Cuerpo elegí{" "}
+                    <span className="text-ink">JSON</span> con dos campos de texto: <span className="text-ink">texto</span>{" "}
+                    = Texto extraído, y <span className="text-ink">lugar</span> = Ubicación actual.
+                  </li>
+                  <li>
+                    <span className="text-ink">Obtener valor del diccionario</span>: la clave{" "}
+                    <span className="text-ink">url</span> del contenido de la URL.
+                  </li>
+                  <li>
+                    <span className="text-ink">Abrir URL</span> con ese valor: te lleva a confirmar la compra.
+                  </li>
+                </ol>
+              </li>
+              <li>
+                En el iPhone: Ajustes → Accesibilidad → Tocar → <span className="text-ink">Toque atrás</span> → Doble toque →
+                elegí el atajo &quot;Nightspend&quot;.
+              </li>
+              <li>
+                La compra se abre en Safari: la primera vez vas a tener que iniciar sesión ahí también.
+              </li>
+            </ol>
+          </details>
+        </div>
+      )}
 
       <SectionTitle>Backup</SectionTitle>
       <form method="get" action="/api/export/excel" className="card space-y-3">

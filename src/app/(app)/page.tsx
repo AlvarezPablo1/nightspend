@@ -1,4 +1,4 @@
-import { BellRing, ChevronRight } from "lucide-react";
+import { BellRing, ChevronRight, Inbox } from "lucide-react";
 import Link from "next/link";
 import { Empty, PageTitle, SectionTitle, Stat } from "@/components/ui";
 import { currentUserId } from "@/lib/auth";
@@ -7,6 +7,7 @@ import {
   dueAlerts,
   expenseList,
   installmentStatus,
+  pendingCaptures,
   monthAvailability,
   recurringStatus,
 } from "@/lib/queries";
@@ -17,12 +18,13 @@ export default async function HomePage() {
   const { from, to } = monthRange(month);
   const userId = await currentUserId();
   await ensureRecurringIncomes(userId);
-  const [{ available, spent, earned, fixed, installments: dueInstallments, incomplete }, alerts, recents, recurrings, installments] = await Promise.all([
+  const [{ available, spent, earned, fixed, installments: dueInstallments, incomplete }, alerts, recents, recurrings, installments, captures] = await Promise.all([
     monthAvailability(userId),
     dueAlerts(userId),
     expenseList(userId, { from, to, limit: 5 }),
     recurringStatus(userId, month),
     installmentStatus(userId, 1),
+    pendingCaptures(userId),
   ]);
   const pending = recurrings.filter((r) => r.frequency === "mensual" && !r.payment);
   const pendingTotal = pending.filter((r) => r.currency === "ARS").reduce((sum, r) => sum + r.amount, 0);
@@ -49,6 +51,19 @@ export default async function HomePage() {
             <p className={`text-xs ${overdue ? "text-bad" : "text-warn"}`}>{dueText(nextDue.days)}</p>
           </div>
           <span className="num shrink-0">{money(nextDue.amount, nextDue.currency)}</span>
+          <ChevronRight size={16} className="shrink-0 text-muted" />
+        </Link>
+      )}
+
+      {captures.length > 0 && (
+        <Link
+          href={captures.length === 1 ? `/por-confirmar/${captures[0].id}` : "/por-confirmar"}
+          className="mb-3 flex items-center gap-3 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3"
+        >
+          <Inbox size={18} className="shrink-0 text-accent" />
+          <p className="min-w-0 flex-1 truncate">
+            {captures.length === 1 ? "Tenés 1 compra por confirmar" : `Tenés ${captures.length} compras por confirmar`}
+          </p>
           <ChevronRight size={16} className="shrink-0 text-muted" />
         </Link>
       )}

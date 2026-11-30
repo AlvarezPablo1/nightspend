@@ -5,8 +5,10 @@ import { readSession, SESSION_COOKIE } from "@/lib/session";
 const AUTH_PAGES = new Set(["/login", "/registro"]);
 
 export async function proxy(request: NextRequest) {
-  // El backup mensual no tiene sesión: se autentica con su propio secreto.
-  if (request.nextUrl.pathname === "/api/cron/backup") return NextResponse.next();
+  // El backup mensual y el atajo del iPhone no tienen sesión: se autentican con su propio secreto.
+  if (request.nextUrl.pathname === "/api/cron/backup" || request.nextUrl.pathname === "/api/capturas") {
+    return NextResponse.next();
+  }
 
   const valid = !!(await readSession(request.cookies.get(SESSION_COOKIE)?.value));
   const isAuthPage = AUTH_PAGES.has(request.nextUrl.pathname);

@@ -350,3 +350,11 @@ export async function incomesFor(userId: number, month: string) {
     .where(and(eq(s.incomes.userId, userId), gte(s.incomes.date, from), lt(s.incomes.date, to)))
     .orderBy(desc(s.incomes.date), desc(s.incomes.id));
 }
+
+/** Compras que mandó el atajo del iPhone y todavía no se confirmaron ni descartaron. */
+export const pendingCaptures = (userId: number) =>
+  db
+    .select()
+    .from(s.capturedExpenses)
+    .where(and(eq(s.capturedExpenses.userId, userId), eq(s.capturedExpenses.status, "pendiente")))
+    .orderBy(desc(s.capturedExpenses.createdAt));

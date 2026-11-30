@@ -255,6 +255,29 @@ export const wishSteps = pgTable(
   (t) => [index("wish_steps_user_idx").on(t.userId)],
 );
 
+/**
+ * Compras que llegan del atajo del iPhone (el texto de una captura del comprobante) y
+ * esperan que el usuario las confirme como gasto o las descarte.
+ */
+export const capturedExpenses = pgTable(
+  "captured_expenses",
+  {
+    id: serial().primaryKey(),
+    userId: owner(),
+    status: text().notNull().default("pendiente").$type<"pendiente" | "confirmada" | "descartada">(),
+    rawText: text("raw_text").notNull(),
+    // Lo que se pudo leer del comprobante; lo que falta se completa al confirmar.
+    amount: money("amount"),
+    currency: text().notNull().default("ARS").$type<Currency>(),
+    date: date(),
+    description: text(),
+    place: text(),
+    expenseId: integer("expense_id").references(() => expenses.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("captured_expenses_user_status_idx").on(t.userId, t.status)],
+);
+
 export const settings = pgTable(
   "settings",
   {
@@ -270,6 +293,8 @@ export const users = pgTable("users", {
   // Siempre en minúsculas, para que "Ana@" y "ana@" sean la misma cuenta.
   email: text().notNull().unique(),
   passwordHash: text("password_hash").notNull(),
+  // Hash del token que usa el atajo del iPhone para mandar comprobantes. Null: sin atajo.
+  captureTokenHash: text("capture_token_hash").unique(),
   // Las sesiones anteriores a este momento dejan de valer (al cambiar la contraseña).
   passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
