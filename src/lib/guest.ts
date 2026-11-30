@@ -26,12 +26,22 @@ function adminPool() {
   return admin;
 }
 
+const migrationFiles = () =>
+  readdirSync(path.join(process.cwd(), "drizzle"))
+    .filter((file) => file.endsWith(".sql"))
+    .sort();
+
+/**
+ * Cuántas migraciones tiene la app. Cada espacio guarda con cuántas se creó: si después se
+ * publica una nueva, ese espacio queda viejo (le faltan tablas) y se trata como vencido.
+ */
+let migrationCount: number | undefined;
+const currentMigrations = () => (migrationCount ??= migrationFiles().length);
+
 /** Las mismas migraciones de la app, aplicadas dentro del schema del invitado. */
 function migrationStatements(schema: string) {
   const dir = path.join(process.cwd(), "drizzle");
-  return readdirSync(dir)
-    .filter((file) => file.endsWith(".sql"))
-    .sort()
+  return migrationFiles()
     .flatMap((file) => readFileSync(path.join(dir, file), "utf8").split("--> statement-breakpoint"))
     .map((statement) => statement.replaceAll('"public".', `"${schema}".`).trim())
     .filter(Boolean);
@@ -49,6 +59,7 @@ export async function createGuest() {
   await pool.query(
     "create table if not exists guest_sessions (id text primary key, created_at timestamptz not null default now())",
   );
+  await pool.query("alter table guest_sessions add column if not exists migrations integer");
 
   const expired = await pool.query<{ id: string }>(
     `select id from guest_sessions where created_at < now() - make_interval(hours => $1)`,
@@ -76,7 +87,7 @@ export async function createGuest() {
     await client.query(`create schema "${schema}"`);
     await client.query(`set local search_path to "${schema}"`);
     for (const statement of migrationStatements(schema)) await client.query(statement);
-    await client.query("insert into public.guest_sessions (id) values ($1)", [id]);
+    await client.query("insert into public.guest_sessions (id, migrations) values ($1, $2)", [id, currentMigrations()]);
     await client.query("commit");
   } catch (error) {
     await client.query("rollback");
@@ -98,7 +109,15 @@ export async function destroyGuest(id: string) {
   await dropGuest(adminPool(), id);
 }
 
+/** El espacio existe y tiene todas las tablas de esta versión de la app. */
 export async function guestExists(id: string) {
-  const { rows } = await adminPool().query("select 1 from guest_sessions where id = $1", [id]);
-  return rows.length > 0;
+  // `select *`: los espacios de antes de la columna `migrations` no la tienen y cuentan como viejos.
+  const { rows } = await adminPool().query<{ migrations?: number | null }>(
+    "select * from guest_sessions where id = $1",
+    [id],
+  );
+  if (rows.length === 0) return false;
+  if (rows[0].migrations === currentMigrations()) return true;
+  await dropGuest(adminPool(), id);
+  return false;
 }
