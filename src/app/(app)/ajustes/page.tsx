@@ -6,6 +6,7 @@ import { PageTitle, SectionTitle } from "@/components/ui";
 import { db } from "@/db";
 import { categories, paymentMethods, users } from "@/db/schema";
 import { CaptureToken } from "@/components/capture-token";
+import { InstallShortcut } from "@/components/install-shortcut";
 import { currentUserId, requireSession } from "@/lib/auth";
 import { DOLLAR_TYPES, getDollarType, todayRates } from "@/lib/dollar";
 import { currentMonth, money, monthName } from "@/lib/format";
@@ -187,9 +188,7 @@ export default async function SettingsPage() {
             </li>
             <li>
               <p className="mb-2">Desde el iPhone, instalá el atajo. Cuando Atajos lo pregunte, pegá tu dirección.</p>
-              <a href="/atajo-nightspend.shortcut" download="Nightspend.shortcut" className="btn w-full">
-                <Download size={16} /> Instalar atajo
-              </a>
+              <InstallShortcut />
             </li>
             <li>
               En el iPhone: Ajustes → Accesibilidad → Tocar → <span className="text-ink">Toque atrás</span> → Doble toque → elegí

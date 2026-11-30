@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { capturedExpenses, users } from "@/db/schema";
 import { hashCaptureToken, parseReceipt } from "@/lib/capture";
-import { money } from "@/lib/format";
+import { money, today } from "@/lib/format";
 import { isLimited, recordAttempt } from "@/lib/rate-limit";
 
 const MAX_TEXT = 10_000;
@@ -50,7 +50,9 @@ export async function POST(request: Request) {
   if (!text) return say("No se guardó: no pude leer texto en la pantalla. Probá con el comprobante abierto.");
 
   await recordAttempt("capture", key);
+  // Sin fecha en el comprobante, vale el día en que se mandó: se confirma después, quizás otro día.
   const parsed = parseReceipt(text);
+  parsed.date ??= today();
   await db.insert(capturedExpenses).values({ userId: user.id, rawText: text, place, ...parsed });
 
   const what = [parsed.amount != null ? money(parsed.amount, parsed.currency) : null, parsed.description]
