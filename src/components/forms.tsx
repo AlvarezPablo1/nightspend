@@ -51,12 +51,15 @@ export function Sheet({
   triggerLabel,
   title,
   children,
+  autoOpen = false,
 }: {
   trigger: ReactNode;
   triggerClassName?: string;
   triggerLabel?: string;
   title: string;
   children: ReactNode;
+  /** Se abre sola al pasar a true (por ejemplo, al llegar desde un aviso). */
+  autoOpen?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const ownsLock = useRef(false);
@@ -85,6 +88,10 @@ export function Sheet({
     // El foco queda en la ventana: sin recuadro en la cruz y sin abrir el teclado solo.
     ref.current?.focus();
   };
+  useEffect(() => {
+    if (autoOpen && !ref.current?.open) open();
+    // Depende solo de autoOpen: importa el momento en que se activa, no cada render.
+  }, [autoOpen]);
   // Si el ítem desaparece con la ventana abierta (por ejemplo, al borrarlo), se libera igual.
   useEffect(() => {
     return () => {

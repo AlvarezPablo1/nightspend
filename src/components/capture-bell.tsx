@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, ChevronDown, MapPin, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { confirmCapture, discardCapture } from "@/app/actions";
 import { money, moneyInput, shortDate } from "@/lib/format";
 import type { Currency } from "@/db/schema";
@@ -90,15 +90,29 @@ function CaptureItem({ capture, options }: { capture: PendingCapture; options: E
 export function CaptureBell({
   captures,
   options,
+  variant,
   className = "",
 }: {
   captures: PendingCapture[];
   options: ExpenseOptions;
+  /** Hay una campanita para el celular y otra para la compu: se abre sola solo la visible. */
+  variant: "mobile" | "desktop";
   className?: string;
 }) {
   const count = captures.length;
+  // Al tocar el aviso de una compra guardada se llega con ?compras=1: el panel se abre solo.
+  const [autoOpen, setAutoOpen] = useState(false);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("compras") !== "1") return;
+    if (window.matchMedia("(min-width: 768px)").matches !== (variant === "desktop")) return;
+    setAutoOpen(true);
+    url.searchParams.delete("compras");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, [variant]);
   return (
     <Sheet
+      autoOpen={autoOpen}
       title="Compras por confirmar"
       triggerLabel={count ? `Compras por confirmar: ${count}` : "Compras por confirmar"}
       triggerClassName={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted hover:text-ink ${className}`}

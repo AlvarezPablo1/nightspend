@@ -46,7 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main className="mx-auto w-full max-w-3xl px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-12 md:pl-64 md:pr-8 md:max-w-none">
         <div className="relative mx-auto max-w-3xl">
           {/* En el celular no hay barra superior: la campanita va arriba a la derecha, a la altura del título. */}
-          {captures && <CaptureBell captures={captures} options={options} className="absolute top-0 -right-2 md:hidden" />}
+          {captures && <CaptureBell captures={captures} options={options} variant="mobile" className="absolute top-0 -right-2 md:hidden" />}
           {session.role === "guest" && (
             <div role="status" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
               <p className="text-muted">

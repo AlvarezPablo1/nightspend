@@ -278,6 +278,20 @@ export const capturedExpenses = pgTable(
   (t) => [index("captured_expenses_user_status_idx").on(t.userId, t.status)],
 );
 
+/** Dispositivos donde el usuario activó los avisos push (uno por navegador o app instalada). */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: serial().primaryKey(),
+    userId: owner(),
+    endpoint: text().notNull().unique(),
+    p256dh: text().notNull(),
+    auth: text().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId)],
+);
+
 export const settings = pgTable(
   "settings",
   {

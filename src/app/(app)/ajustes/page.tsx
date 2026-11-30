@@ -7,6 +7,8 @@ import { db } from "@/db";
 import { categories, paymentMethods, users } from "@/db/schema";
 import { CaptureToken } from "@/components/capture-token";
 import { InstallShortcut } from "@/components/install-shortcut";
+import { PushToggle } from "@/components/push-toggle";
+import { vapidPublicKey } from "@/lib/push";
 import { currentUserId, requireSession } from "@/lib/auth";
 import { DOLLAR_TYPES, getDollarType, todayRates } from "@/lib/dollar";
 import { currentMonth, money, monthName } from "@/lib/format";
@@ -183,6 +185,13 @@ export default async function SettingsPage() {
           </p>
           <ol className="list-decimal space-y-3 pl-5 text-sm">
             <li>
+              <p className="mb-2">
+                Activá los avisos, desde la app en el iPhone: al guardar una compra te llega uno, y al tocarlo se abre
+                Nightspend con la campanita.
+              </p>
+              <PushToggle publicKey={vapidPublicKey()} />
+            </li>
+            <li>
               <p className="mb-2">Generá tu dirección personal y copiala.</p>
               <CaptureToken configured={!!account?.captureTokenHash} />
             </li>
@@ -211,9 +220,6 @@ export default async function SettingsPage() {
                 <span className="text-ink">Obtener contenido de URL</span>: pegá tu dirección, tocá la flechita, elegí método{" "}
                 <span className="text-ink">POST</span> y en Cuerpo de la solicitud{" "}
                 <span className="text-ink">Archivo</span> con el texto extraído.
-              </li>
-              <li>
-                <span className="text-ink">Mostrar notificación</span> con el contenido de la URL.
               </li>
             </ol>
           </details>

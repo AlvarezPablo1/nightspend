@@ -5,7 +5,8 @@ Arma el atajo del iPhone que manda comprobantes a Nightspend (public/atajo-night
     shortcuts sign --mode anyone --input /tmp/atajo.shortcut --output public/atajo-nightspend.shortcut
 
 La firma se hace en una Mac (comando `shortcuts`). Al instalarlo, Atajos pregunta la
-dirección personal del usuario, que se genera en Ajustes.
+dirección personal del usuario, que se genera en Ajustes. No muestra notificación propia:
+la de Atajos abre Atajos al tocarla; el aviso lo manda Nightspend y abre la app.
 """
 import plistlib, uuid, sys
 
@@ -13,10 +14,6 @@ U_SHOT, U_TEXT, U_POST = (str(uuid.uuid4()).upper() for _ in range(3))
 
 def output(uuid_, name):
     return {"Value": {"Type": "ActionOutput", "OutputUUID": uuid_, "OutputName": name}, "WFSerializationType": "WFTextTokenAttachment"}
-
-def text_with(uuid_, name):
-    return {"Value": {"string": "￼", "attachmentsByRange": {"{0, 1}": {"Type": "ActionOutput", "OutputUUID": uuid_, "OutputName": name}}},
-            "WFSerializationType": "WFTextTokenString"}
 
 actions = [
     {"WFWorkflowActionIdentifier": "is.workflow.actions.takescreenshot",
@@ -26,9 +23,6 @@ actions = [
     {"WFWorkflowActionIdentifier": "is.workflow.actions.downloadurl",
      "WFWorkflowActionParameters": {"UUID": U_POST, "WFURL": "", "WFHTTPMethod": "POST", "ShowHeaders": False,
                                     "WFHTTPBodyType": "File", "WFRequestVariable": output(U_TEXT, "Text from Image")}},
-    {"WFWorkflowActionIdentifier": "is.workflow.actions.notification",
-     "WFWorkflowActionParameters": {"WFNotificationActionTitle": "Nightspend", "WFNotificationActionSound": False,
-                                    "WFNotificationActionBody": text_with(U_POST, "Contents of URL")}},
 ]
 
 shortcut = {

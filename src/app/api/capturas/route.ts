@@ -1,8 +1,10 @@
 import { eq } from "drizzle-orm";
+import { after } from "next/server";
 import { db } from "@/db";
 import { capturedExpenses, users } from "@/db/schema";
 import { hashCaptureToken, parseReceipt } from "@/lib/capture";
 import { money, today } from "@/lib/format";
+import { notifyUser } from "@/lib/push";
 import { isLimited, recordAttempt } from "@/lib/rate-limit";
 
 const MAX_TEXT = 10_000;
@@ -58,5 +60,15 @@ export async function POST(request: Request) {
   const what = [parsed.amount != null ? money(parsed.amount, parsed.currency) : null, parsed.description]
     .filter(Boolean)
     .join(" · ");
+  // El aviso de la app sale después de responder, para no demorar al atajo. Al tocarlo se
+  // abre Nightspend con la campanita abierta.
+  const userId = user.id;
+  after(() =>
+    notifyUser(userId, {
+      title: "Compra guardada",
+      body: what ? `${what}. Tocá para confirmarla.` : "Tocá para completarla y confirmarla.",
+      url: "/?compras=1",
+    }),
+  );
   return say(what ? `Guardada en Nightspend: ${what}` : "Guardada en Nightspend. Completá los datos desde la campanita.");
 }

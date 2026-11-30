@@ -48,7 +48,7 @@ export function Nav({ options, captures }: { options: ExpenseOptions; captures: 
         <div className="mb-5 flex items-center gap-2.5 pt-2 pl-3">
           <Logo className="h-6 w-6 text-accent" />
           <p className="flex-1 text-lg font-semibold">Nightspend</p>
-          {captures && <CaptureBell captures={captures} options={options} className="-mr-1" />}
+          {captures && <CaptureBell captures={captures} options={options} variant="desktop" className="-mr-1" />}
         </div>
         <Sheet
           title="Nuevo gasto"

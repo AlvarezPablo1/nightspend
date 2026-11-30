@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect, RedirectType } from "next/navigation";
@@ -829,4 +830,36 @@ export async function createCaptureToken(): Promise<{ token?: string; error?: st
   await db.update(s.users).set({ captureTokenHash: hash }).where(eq(s.users.id, session.userId));
   revalidatePath("/ajustes");
   return { token };
+}
+
+// ---------- Avisos push ----------
+
+const pushSubscription = z.object({
+  endpoint: z.string().url().startsWith("https://").max(2000),
+  keys: z.object({ p256dh: z.string().min(1).max(500), auth: z.string().min(1).max(500) }),
+});
+
+/** Guarda el dispositivo para mandarle avisos. Si ya era de otra cuenta, pasa a la actual. */
+export async function savePushSubscription(input: unknown): Promise<{ error?: string }> {
+  const session = await requireSession();
+  if (session.role !== "user") return { error: "Los avisos no están disponibles en el modo invitado." };
+  const parsed = pushSubscription.safeParse(input);
+  if (!parsed.success) return { error: "No se pudo activar los avisos en este dispositivo." };
+  const { endpoint, keys } = parsed.data;
+  await db
+    .insert(s.pushSubscriptions)
+    .values({ userId: session.userId, endpoint, p256dh: keys.p256dh, auth: keys.auth })
+    .onConflictDoUpdate({
+      target: s.pushSubscriptions.endpoint,
+      set: { userId: session.userId, p256dh: keys.p256dh, auth: keys.auth },
+    });
+  return {};
+}
+
+export async function removePushSubscription(endpoint: unknown): Promise<void> {
+  const session = await requireSession();
+  if (session.role !== "user" || typeof endpoint !== "string") return;
+  await db
+    .delete(s.pushSubscriptions)
+    .where(and(eq(s.pushSubscriptions.endpoint, endpoint), eq(s.pushSubscriptions.userId, session.userId)));
 }
