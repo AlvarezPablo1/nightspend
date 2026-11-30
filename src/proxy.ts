@@ -9,8 +9,6 @@ export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === "/api/cron/backup" || request.nextUrl.pathname === "/api/capturas") {
     return NextResponse.next();
   }
-  // Lo que abre el atajo cuando algo falla: se tiene que ver aunque Safari no tenga sesión.
-  if (request.nextUrl.pathname === "/atajo") return NextResponse.next();
 
   const valid = !!(await readSession(request.cookies.get(SESSION_COOKIE)?.value));
   const isAuthPage = AUTH_PAGES.has(request.nextUrl.pathname);

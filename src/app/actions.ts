@@ -808,7 +808,6 @@ export const confirmCapture = action(async (f, userId) => {
       .returning({ id: s.capturedExpenses.id });
     if (done.length === 0) throw new FormError("Esta compra ya se confirmó o se descartó");
   });
-  return "/por-confirmar";
 });
 
 export const discardCapture = action(async (f, userId) => {
@@ -816,7 +815,6 @@ export const discardCapture = action(async (f, userId) => {
     .update(s.capturedExpenses)
     .set({ status: "descartada" })
     .where(and(mine(s.capturedExpenses, id(f), userId), eq(s.capturedExpenses.status, "pendiente")));
-  return "/por-confirmar";
 });
 
 /**

@@ -176,6 +176,11 @@ export function MethodSelect({
   );
 }
 
+/** Los formularios de adentro no cierran el panel al guardar: sirve para procesar una lista ítem por ítem. */
+export function KeepSheetOpen({ children }: { children: ReactNode }) {
+  return <SheetContext.Provider value={null}>{children}</SheetContext.Provider>;
+}
+
 /** Formulario que conserva lo escrito si hay un error, y cierra el panel si sale bien. */
 export function ActionForm({
   action,

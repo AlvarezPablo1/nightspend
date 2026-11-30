@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/actions";
 import { MORE_LINKS } from "@/lib/more-links";
+import { CaptureBell, type PendingCapture } from "./capture-bell";
 import { ExpenseForm, type ExpenseOptions } from "./expense-form";
 import { Sheet } from "./forms";
 import { Glow } from "./glow";
@@ -20,7 +21,8 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
 
-export function Nav({ options }: { options: ExpenseOptions }) {
+/** `captures` es null para el invitado: el atajo no está disponible y no hay campanita. */
+export function Nav({ options, captures }: { options: ExpenseOptions; captures: PendingCapture[] | null }) {
   const pathname = usePathname();
   const moreActive = pathname === "/mas" || MORE_LINKS.some((l) => isActive(pathname, l.href));
 
@@ -43,10 +45,11 @@ export function Nav({ options }: { options: ExpenseOptions }) {
       {/* Compu: barra lateral */}
       <aside className="fixed inset-y-0 left-0 hidden w-60 isolate flex-col overflow-hidden border-r border-line bg-surface p-4 md:flex">
         <Glow />
-        <p className="mb-5 flex items-center gap-2.5 px-3 pt-2 text-lg font-semibold">
+        <div className="mb-5 flex items-center gap-2.5 pt-2 pl-3">
           <Logo className="h-6 w-6 text-accent" />
-          Nightspend
-        </p>
+          <p className="flex-1 text-lg font-semibold">Nightspend</p>
+          {captures && <CaptureBell captures={captures} options={options} className="-mr-1" />}
+        </div>
         <Sheet
           title="Nuevo gasto"
           triggerClassName="btn btn-primary mb-4 w-full"

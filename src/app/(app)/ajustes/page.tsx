@@ -1,6 +1,5 @@
 import { asc, eq } from "drizzle-orm";
 import { Download, Plus } from "lucide-react";
-import Link from "next/link";
 import { saveCategory, saveDollarType, saveMethod, toggleCategoryArchived, toggleMethodArchived } from "@/app/actions";
 import { ActionButton, ActionForm, EditSheet, Field, Sheet } from "@/components/forms";
 import { PageTitle, SectionTitle } from "@/components/ui";
@@ -175,8 +174,8 @@ export default async function SettingsPage() {
         <div className="card space-y-4">
           <p className="text-sm">
             Con un comprobante en pantalla (un pago con QR, una transferencia), tocás dos veces la parte de atrás del iPhone y
-            la compra llega a <Link href="/por-confirmar" className="underline">Por confirmar</Link>, con el monto, el
-            destinatario y la fecha que se puedan leer.
+            la compra se guarda sin salir de donde estás, con el monto, el destinatario y la fecha que se puedan leer. Después
+            la confirmás desde la campanita, cuando quieras.
           </p>
           <p className="text-xs text-muted">
             {account?.captureTokenHash ? "Ya generaste tu dirección para el atajo." : "Todavía no generaste tu dirección para el atajo."}
@@ -202,7 +201,7 @@ export default async function SettingsPage() {
                     <span className="text-ink">Archivo</span> con el texto extraído.
                   </li>
                   <li>
-                    <span className="text-ink">Abrir URL</span> con el contenido de la URL: te lleva a confirmar la compra.
+                    <span className="text-ink">Mostrar notificación</span> con el contenido de la URL: te avisa qué se guardó.
                   </li>
                 </ol>
               </li>
@@ -210,7 +209,6 @@ export default async function SettingsPage() {
                 En el iPhone: Ajustes → Accesibilidad → Tocar → <span className="text-ink">Toque atrás</span> → Doble toque →
                 elegí el atajo &quot;Nightspend&quot;.
               </li>
-              <li>La compra se abre en Safari: la primera vez vas a tener que iniciar sesión ahí también.</li>
             </ol>
           </details>
         </div>

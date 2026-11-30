@@ -1,22 +1,35 @@
 import { logout } from "@/app/actions";
 import { Suspense } from "react";
 import { NavigationLoader } from "@/components/navigation-loader";
+import { CaptureBell } from "@/components/capture-bell";
 import { Nav } from "@/components/nav";
 import { currentUserId, requireSession } from "@/lib/auth";
 import { today } from "@/lib/format";
-import { activeCategories, activeMethods, debtPeople, expenseSuggestions } from "@/lib/queries";
+import { activeCategories, activeMethods, debtPeople, expenseSuggestions, pendingCaptures } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
   const userId = await currentUserId();
-  const [categories, methods, suggestions, people] = await Promise.all([
+  const [categories, methods, suggestions, people, pending] = await Promise.all([
     activeCategories(userId),
     activeMethods(userId),
     expenseSuggestions(userId),
     debtPeople(userId),
+    // El invitado no puede usar el atajo: no hay compras que mostrar ni campanita.
+    session.role === "user" ? pendingCaptures(userId) : Promise.resolve(null),
   ]);
+  const captures =
+    pending?.map((c) => ({
+      id: c.id,
+      amount: c.amount,
+      currency: c.currency,
+      date: c.date,
+      description: c.description,
+      place: c.place,
+      rawText: c.rawText,
+    })) ?? null;
   const options = {
     categories: categories.map((c) => ({ id: c.id, name: c.name })),
     methods: methods.map((m) => ({ id: m.id, name: m.name, type: m.type })),
@@ -29,9 +42,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Suspense>
         <NavigationLoader />
       </Suspense>
-      <Nav options={options} />
+      <Nav options={options} captures={captures} />
       <main className="mx-auto w-full max-w-3xl px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-12 md:pl-64 md:pr-8 md:max-w-none">
-        <div className="mx-auto max-w-3xl">
+        <div className="relative mx-auto max-w-3xl">
+          {/* En el celular no hay barra superior: la campanita va arriba a la derecha, a la altura del título. */}
+          {captures && <CaptureBell captures={captures} options={options} className="absolute top-0 -right-2 md:hidden" />}
           {session.role === "guest" && (
             <div role="status" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
               <p className="text-muted">

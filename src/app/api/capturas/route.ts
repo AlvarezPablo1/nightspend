@@ -2,25 +2,24 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { capturedExpenses, users } from "@/db/schema";
 import { hashCaptureToken, parseReceipt } from "@/lib/capture";
+import { money } from "@/lib/format";
 import { isLimited, recordAttempt } from "@/lib/rate-limit";
 
 const MAX_TEXT = 10_000;
 
 /**
- * Recibe el texto de un comprobante desde el atajo del iPhone y lo deja como compra por
- * confirmar. No usa la sesión: se autentica con el token personal del atajo, que viene en
- * la dirección (?token=) o en el encabezado Authorization.
+ * Recibe el texto de un comprobante desde el atajo del iPhone y lo guarda como compra por
+ * confirmar, sin que el usuario salga de lo que está haciendo: la confirma después desde la
+ * campanita de la app. Se autentica con el token personal del atajo, que viene en la
+ * dirección (?token=) o en el encabezado Authorization.
  *
- * El cuerpo puede ser el texto tal cual (lo más simple de armar en Atajos) o un JSON con
- * `texto` y, opcional, `lugar`. La respuesta es siempre una dirección en texto plano, para
- * que el atajo la abra directamente: la compra para confirmar o, si algo falla, una
- * pantalla que explica qué pasó.
+ * El cuerpo puede ser el texto tal cual o un JSON con `texto` y, opcional, `lugar`. La
+ * respuesta es un texto corto para la notificación del atajo. Siempre con estado 200, para
+ * que Atajos muestre el mensaje también cuando algo falla.
  */
 export async function POST(request: Request) {
-  const open = (path: string) =>
-    new Response(new URL(path, request.url).toString(), {
-      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-    });
+  const say = (message: string) =>
+    new Response(message, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
   const token =
     new URL(request.url).searchParams.get("token") ??
@@ -31,10 +30,12 @@ export async function POST(request: Request) {
         .from(users)
         .where(eq(users.captureTokenHash, hashCaptureToken(token)))
     : [];
-  if (!user) return open("/atajo?problema=token");
+  if (!user) {
+    return say("No se guardó: la dirección del atajo no es válida. Generá una nueva en Nightspend → Ajustes.");
+  }
 
   const key = String(user.id);
-  if (await isLimited("capture", key)) return open("/atajo?problema=limite");
+  if (await isLimited("capture", key)) return say("No se guardó: mandaste muchos comprobantes seguidos. Probá en un rato.");
 
   let text = "";
   let place: string | null = null;
@@ -46,12 +47,14 @@ export async function POST(request: Request) {
     text = await request.text();
   }
   text = text.trim().slice(0, MAX_TEXT);
-  if (!text) return open("/atajo?problema=vacio");
+  if (!text) return say("No se guardó: no pude leer texto en la pantalla. Probá con el comprobante abierto.");
 
   await recordAttempt("capture", key);
-  const [captured] = await db
-    .insert(capturedExpenses)
-    .values({ userId: user.id, rawText: text, place, ...parseReceipt(text) })
-    .returning({ id: capturedExpenses.id });
-  return open(`/por-confirmar/${captured.id}`);
+  const parsed = parseReceipt(text);
+  await db.insert(capturedExpenses).values({ userId: user.id, rawText: text, place, ...parsed });
+
+  const what = [parsed.amount != null ? money(parsed.amount, parsed.currency) : null, parsed.description]
+    .filter(Boolean)
+    .join(" · ");
+  return say(what ? `Guardada en Nightspend: ${what}` : "Guardada en Nightspend. Completá los datos desde la campanita.");
 }
