@@ -180,34 +180,41 @@ export default async function SettingsPage() {
           <p className="text-xs text-muted">
             {account?.captureTokenHash ? "Ya generaste tu dirección para el atajo." : "Todavía no generaste tu dirección para el atajo."}
           </p>
-          <CaptureToken configured={!!account?.captureTokenHash} />
+          <ol className="list-decimal space-y-3 pl-5 text-sm">
+            <li>
+              <p className="mb-2">Generá tu dirección personal y copiala.</p>
+              <CaptureToken configured={!!account?.captureTokenHash} />
+            </li>
+            <li>
+              <p className="mb-2">Desde el iPhone, instalá el atajo. Cuando Atajos lo pregunte, pegá tu dirección.</p>
+              <a href="/atajo-nightspend.shortcut" download="Nightspend.shortcut" className="btn w-full">
+                <Download size={16} /> Instalar atajo
+              </a>
+            </li>
+            <li>
+              En el iPhone: Ajustes → Accesibilidad → Tocar → <span className="text-ink">Toque atrás</span> → Doble toque → elegí
+              el atajo &quot;Nightspend&quot;.
+            </li>
+          </ol>
           <details className="text-sm">
-            <summary className="cursor-pointer font-medium">Cómo armar el atajo</summary>
-            <ol className="mt-3 list-decimal space-y-2 pl-5 text-muted">
-              <li>Generá tu dirección y copiala. Conviene hacerlo desde el iPhone, para pegarla directo.</li>
+            <summary className="cursor-pointer text-muted">Si no se instala, armalo a mano</summary>
+            <ol className="mt-3 list-[lower-alpha] space-y-1.5 pl-5 text-muted">
               <li>
-                En la app <span className="text-ink">Atajos</span>, creá un atajo llamado &quot;Nightspend&quot; con estas 4
-                acciones, en orden:
-                <ol className="mt-2 list-[lower-alpha] space-y-1.5 pl-5">
-                  <li>
-                    <span className="text-ink">Hacer captura de pantalla</span>.
-                  </li>
-                  <li>
-                    <span className="text-ink">Extraer texto</span> de la captura de pantalla.
-                  </li>
-                  <li>
-                    <span className="text-ink">Obtener contenido de URL</span>: en la dirección pegá la tuya. Tocá la flechita,
-                    elegí método <span className="text-ink">POST</span> y en Cuerpo de la solicitud elegí{" "}
-                    <span className="text-ink">Archivo</span> con el texto extraído.
-                  </li>
-                  <li>
-                    <span className="text-ink">Mostrar notificación</span> con el contenido de la URL: te avisa qué se guardó.
-                  </li>
-                </ol>
+                En la app <span className="text-ink">Atajos</span>, creá un atajo llamado &quot;Nightspend&quot;.
               </li>
               <li>
-                En el iPhone: Ajustes → Accesibilidad → Tocar → <span className="text-ink">Toque atrás</span> → Doble toque →
-                elegí el atajo &quot;Nightspend&quot;.
+                <span className="text-ink">Hacer captura de pantalla</span>.
+              </li>
+              <li>
+                <span className="text-ink">Extraer texto</span> de la captura de pantalla.
+              </li>
+              <li>
+                <span className="text-ink">Obtener contenido de URL</span>: pegá tu dirección, tocá la flechita, elegí método{" "}
+                <span className="text-ink">POST</span> y en Cuerpo de la solicitud{" "}
+                <span className="text-ink">Archivo</span> con el texto extraído.
+              </li>
+              <li>
+                <span className="text-ink">Mostrar notificación</span> con el contenido de la URL.
               </li>
             </ol>
           </details>
