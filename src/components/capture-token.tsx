@@ -4,7 +4,7 @@ import { Check, Copy } from "lucide-react";
 import { useState, useTransition } from "react";
 import { createCaptureToken } from "@/app/actions";
 
-/** Genera el token del atajo y lo muestra una sola vez, con la dirección a la que hay que mandar. */
+/** Genera la dirección personal del atajo (lleva el token) y la muestra una sola vez. */
 export function CaptureToken({ configured }: { configured: boolean }) {
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,13 +37,8 @@ export function CaptureToken({ configured }: { configured: boolean }) {
     }
   }
 
-  const url = typeof window === "undefined" ? "/api/capturas" : `${window.location.origin}/api/capturas`;
-  const fields = token
-    ? [
-        { label: "Dirección (URL)", value: url },
-        { label: "Encabezado Authorization", value: `Bearer ${token}` },
-      ]
-    : [];
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const fields = token ? [{ label: "Tu dirección personal", value: `${origin}/api/capturas?token=${token}` }] : [];
 
   return (
     <div className="space-y-3">
@@ -64,7 +59,10 @@ export function CaptureToken({ configured }: { configured: boolean }) {
         </div>
       ))}
       {token && (
-        <p className="text-xs text-warn">Copialo ahora: por seguridad no se vuelve a mostrar. Si lo perdés, generá otro.</p>
+        <p className="text-xs text-warn">
+          Copiala ahora: por seguridad no se vuelve a mostrar. Es privada: con ella cualquiera puede mandarte compras. Si la
+          perdés, generá otra.
+        </p>
       )}
       {error && (
         <p role="alert" className="text-sm text-bad">
@@ -77,8 +75,8 @@ export function CaptureToken({ configured }: { configured: boolean }) {
           : armed
             ? "Tocá de nuevo: el atajo actual deja de funcionar"
             : configured || token
-              ? "Generar un token nuevo"
-              : "Generar token para el atajo"}
+              ? "Generar una dirección nueva"
+              : "Generar mi dirección para el atajo"}
       </button>
     </div>
   );

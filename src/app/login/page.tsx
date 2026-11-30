@@ -7,10 +7,12 @@ import { guestModeEnabled } from "@/lib/guest";
 export const metadata: Metadata = { title: "Entrar · Nightspend" };
 export const dynamic = "force-dynamic";
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ volver?: string }> }) {
+  const { volver } = await searchParams;
   return (
     <AuthShell title="Entrar">
       <ActionForm action={login} submitLabel="Entrar" pendingLabel="Entrando…">
+        {volver && <input type="hidden" name="volver" value={volver} />}
         <Field label="Email">
           <input type="email" name="email" required autoFocus autoComplete="email" className="input" />
         </Field>

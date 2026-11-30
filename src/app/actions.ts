@@ -167,6 +167,12 @@ const password = (f: FormData, k = "password") => {
 
 const TOO_MANY = "Demasiados intentos. Probá de nuevo en un rato.";
 
+/** Solo rutas internas: un link armado no puede mandar a otro sitio después del login. */
+function safeReturn(form: FormData) {
+  const target = str(form, "volver");
+  return /^\/(?![/\\])/.test(target) && !target.startsWith("/login") ? target : "/";
+}
+
 export async function login(form: FormData): Promise<ActionResult> {
   const email = normalizeEmail(str(form, "email"));
   const ip = await clientIp();
@@ -179,7 +185,7 @@ export async function login(form: FormData): Promise<ActionResult> {
     const claimedId = await claimOwnerData(email, password(form));
     if (claimedId) {
       await setSessionCookie(await signUserSession(claimedId), SESSION_DAYS * 86_400);
-      redirect("/");
+      redirect(safeReturn(form));
     }
   }
   const valid = user
@@ -193,7 +199,7 @@ export async function login(form: FormData): Promise<ActionResult> {
   }
   await clearAttempts("login-email", email);
   await setSessionCookie(await signUserSession(user.id), SESSION_DAYS * 86_400);
-  redirect("/");
+  redirect(safeReturn(form));
 }
 
 export async function register(form: FormData): Promise<ActionResult> {
