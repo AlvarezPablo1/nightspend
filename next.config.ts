@@ -17,6 +17,12 @@ const nextConfig: NextConfig = {
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
+      {
+        // El atajo del iPhone se baja como archivo: sin esto, el navegador interno de la app
+        // instalada lo intenta mostrar y queda en blanco.
+        source: "/atajo-nightspend.shortcut",
+        headers: [{ key: "Content-Disposition", value: 'attachment; filename="Nightspend.shortcut"' }],
+      },
     ];
   },
   turbopack: {
