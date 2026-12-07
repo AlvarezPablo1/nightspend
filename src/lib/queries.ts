@@ -239,14 +239,36 @@ export async function debtPeople(userId: number) {
 }
 
 /**
- * Lo que queda del mes: ingresos, menos lo gastado, menos los fijos que faltan pagar,
+ * Lo que sobró de los meses anteriores a `month`: mes a mes, lo que quedó (ingresos menos
+ * gastos, más lo que venía de antes) pasa al siguiente. Si un mes terminó en negativo no
+ * arrastra deuda: el siguiente empieza de cero. Devuelve también de qué mes viene.
+ */
+export async function carryOver(userId: number, month: string) {
+  const result = await db.execute<{ month: string; earned: number; spent: number }>(sql`
+    select month, sum(earned)::float8 as earned, sum(spent)::float8 as spent from (
+      select to_char(date, 'YYYY-MM') as month, amount_ars as earned, 0 as spent from incomes
+      where user_id = ${userId} and date < ${monthRange(month).from}
+      union all
+      select to_char(date, 'YYYY-MM') as month, 0 as earned, amount_ars as spent from expenses
+      where user_id = ${userId} and date < ${monthRange(month).from}
+    ) movements
+    group by month
+    order by month
+  `);
+  let carry = 0;
+  for (const row of result.rows) carry = Math.max(0, carry + row.earned - row.spent);
+  return { amount: carry, from: addMonths(month, -1) };
+}
+
+/**
+ * Lo que queda del mes: lo que sobró de los anteriores, más ingresos, menos lo gastado, menos los fijos que faltan pagar,
  * menos las cuotas del mes. El resumen de tarjeta no se resta porque es un recordatorio,
  * y las cuotas de una compra de este mes tampoco, porque ya sumó completa como gasto.
  */
 export async function monthAvailability(userId: number) {
   const month = currentMonth();
   const { from, to } = monthRange(month);
-  const [spent, earned, recurrings, { plans }, purchases] = await Promise.all([
+  const [spent, earned, recurrings, { plans }, purchases, carried] = await Promise.all([
     totalForRange(userId, s.expenses, from, to),
     totalForRange(userId, s.incomes, from, to),
     recurringStatus(userId, month),
@@ -255,6 +277,7 @@ export async function monthAvailability(userId: number) {
       .select({ id: s.expenses.id })
       .from(s.expenses)
       .where(and(eq(s.expenses.userId, userId), gte(s.expenses.date, from), lt(s.expenses.date, to))),
+    carryOver(userId, month),
   ]);
   const purchasedNow = new Set(purchases.map((p) => p.id));
 
@@ -276,7 +299,9 @@ export async function monthAvailability(userId: number) {
   const fixed = pendingFixed.reduce((sum, r) => sum + toPesos(r.amount, r.currency), 0);
   const installments = dueInstallments.reduce((sum, p) => sum + toPesos(p.perInstallment!, p.currency), 0);
   return {
-    available: earned - spent - fixed - installments,
+    available: carried.amount + earned - spent - fixed - installments,
+    carried: carried.amount,
+    carriedFrom: carried.from,
     spent,
     earned,
     fixed,

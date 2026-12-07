@@ -57,7 +57,7 @@ Vercel llama a `/api/cron/backup` los días 1, 2 y 3 de cada mes. Le envía a ca
 - Una compra suma completa el día que se hizo, aunque sea en cuotas. Las cuotas solo muestran lo comprometido a futuro.
 - El resumen de tarjeta es un fijo de tipo "recordatorio": no suma como gasto, para no contar dos veces.
 - Una compra de otra persona con tu tarjeta no suma a tus gastos: queda en Cuotas y genera una deuda en "Me deben".
-- "Te queda disponible" es ingresos menos gastos, fijos pendientes y cuotas del mes. No resta el resumen de tarjeta, y las cuotas de una compra hecha este mes tampoco, porque esa compra ya sumó completa.
+- "Te queda disponible" es lo que sobró del mes anterior, más ingresos menos gastos, fijos pendientes y cuotas del mes. Lo que sobra de cada mes (ingresos menos gastos) pasa al siguiente; un mes que terminó en negativo no arrastra deuda, el siguiente empieza de cero. No resta el resumen de tarjeta, y las cuotas de una compra hecha este mes tampoco, porque esa compra ya sumó completa.
 - Los trabajos fijos generan su ingreso al abrir la app, una vez alcanzado el día de cobro, y recuperan los meses que falten. Un cobro borrado a mano no se vuelve a crear.
 - La cotización del dólar viene de dolarapi.com (hoy) y argentinadatos.com (fechas pasadas): venta en gastos y compra en ingresos. El tipo de dólar se elige en Ajustes.
 - Los montos se guardan en centavos. Los movimientos en dólares guardan su cotización y su equivalente en pesos.

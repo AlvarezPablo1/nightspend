@@ -17,7 +17,7 @@ export default async function HomePage() {
   const { from, to } = monthRange(month);
   const userId = await currentUserId();
   await ensureRecurringIncomes(userId);
-  const [{ available, spent, earned, fixed, installments: dueInstallments, incomplete }, alerts, recents, recurrings, installments] = await Promise.all([
+  const [{ available, carried, carriedFrom, spent, earned, fixed, installments: dueInstallments, incomplete }, alerts, recents, recurrings, installments] = await Promise.all([
     monthAvailability(userId),
     dueAlerts(userId),
     expenseList(userId, { from, to, limit: 5 }),
@@ -59,6 +59,11 @@ export default async function HomePage() {
           {money(Math.abs(available))}
         </p>
         <p className="mt-1 text-xs text-muted">
+          {carried > 0 && (
+            <>
+              Incluye <span className="num">{money(carried)}</span> que te sobró de {monthName(carriedFrom, false)}.{" "}
+            </>
+          )}
           Ya descuenta <span className="num">{money(fixed)}</span> de fijos pendientes y{" "}
           <span className="num">{money(dueInstallments)}</span> de cuotas.
           {incomplete && " Sin contar lo que está en dólares: no pude obtener la cotización."}
