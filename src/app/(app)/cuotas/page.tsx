@@ -77,6 +77,28 @@ export default async function InstallmentsPage() {
   ]);
   const active = plans.filter((p) => p.pending > 0);
   const finished = plans.filter((p) => p.pending === 0);
+  // A la vista, solo lo que se terminó de pagar este mes; lo anterior queda en "Ver todas".
+  const recentlyFinished = finished.filter((p) => p.lastMonth >= currentMonth());
+  const olderFinished = finished.filter((p) => p.lastMonth < currentMonth());
+  const finishedRow = (p: Plan) => (
+    <div key={p.id} className="row text-muted">
+      {p.expenseId ? (
+        <Link href={`/gastos/${p.expenseId}`} aria-label={`Editar ${p.description}`} className="absolute inset-0 rounded-lg hover:bg-white/[0.03]" />
+      ) : (
+        <EditSheet title={`Editar ${p.description}`}>
+          <ActionForm action={savePlan}>
+            <PlanFields plan={p} methods={methods} people={people} />
+          </ActionForm>
+          <PlanDelete plan={p} />
+        </EditSheet>
+      )}
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="min-w-0 break-words">{p.description}</span>
+        {p.otherPerson && <OtherPersonBadge person={p.otherPerson} />}
+      </span>
+      <span className="num shrink-0 text-sm">{p.totalAmount != null && money(p.totalAmount, p.currency)}</span>
+    </div>
+  );
   const totalPending = active.reduce((sum, p) => (p.currency === "ARS" ? sum + (p.remaining ?? 0) : sum), 0);
   const fromOthers = active.reduce((sum, p) => (p.otherPerson && p.currency === "ARS" ? sum + (p.remaining ?? 0) : sum), 0);
   const missing = active.filter((p) => p.totalAmount == null).length;
@@ -177,27 +199,19 @@ export default async function InstallmentsPage() {
       {finished.length > 0 && (
         <>
           <SectionTitle>Terminadas</SectionTitle>
-          <div className="card py-1">
-            {finished.map((p) => (
-              <div key={p.id} className="row text-muted">
-                {p.expenseId ? (
-                  <Link href={`/gastos/${p.expenseId}`} aria-label={`Editar ${p.description}`} className="absolute inset-0 rounded-lg hover:bg-white/[0.03]" />
-                ) : (
-                  <EditSheet title={`Editar ${p.description}`}>
-                    <ActionForm action={savePlan}>
-                      <PlanFields plan={p} methods={methods} people={people} />
-                    </ActionForm>
-                    <PlanDelete plan={p} />
-                  </EditSheet>
-                )}
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="min-w-0 break-words">{p.description}</span>
-                  {p.otherPerson && <OtherPersonBadge person={p.otherPerson} />}
-                </span>
-                <span className="num shrink-0 text-sm">{p.totalAmount != null && money(p.totalAmount, p.currency)}</span>
-              </div>
-            ))}
-          </div>
+          {recentlyFinished.length > 0 ? (
+            <div className="card py-1">{recentlyFinished.map(finishedRow)}</div>
+          ) : (
+            <p className="text-sm text-muted">Este mes no terminaste de pagar ninguna compra.</p>
+          )}
+          {olderFinished.length > 0 && (
+            <details className="mt-3">
+              <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted">
+                Ver todas las terminadas ({finished.length})
+              </summary>
+              <div className="card py-1">{finished.map(finishedRow)}</div>
+            </details>
+          )}
         </>
       )}
     </>

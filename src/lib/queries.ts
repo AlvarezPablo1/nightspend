@@ -188,23 +188,48 @@ export async function recurringStatus(userId: number, month: string) {
 
 export type Plan = Awaited<ReturnType<typeof installmentStatus>>["plans"][number];
 
+/**
+ * Tarjetas cuyo resumen de `month` ya se marcó como pagado. El resumen es un fijo de tipo
+ * recordatorio (no genera gasto) asociado a la tarjeta por su medio de pago.
+ */
+export async function paidCardStatements(userId: number, month: string) {
+  const rows = await db
+    .select({ methodId: s.recurrings.paymentMethodId })
+    .from(s.recurringPayments)
+    .innerJoin(s.recurrings, eq(s.recurringPayments.recurringId, s.recurrings.id))
+    .where(
+      and(
+        eq(s.recurringPayments.userId, userId),
+        eq(s.recurringPayments.period, month),
+        eq(s.recurrings.createsExpense, false),
+      ),
+    );
+  return new Set(rows.flatMap((r) => (r.methodId == null ? [] : [r.methodId])));
+}
+
 /** Calcula cuotas pendientes de cada plan y lo comprometido en los próximos meses. */
 export async function installmentStatus(userId: number, monthsAhead = 12) {
-  const rows = await db
-    .select({ plan: s.installmentPlans, method: s.paymentMethods.name, debtAmount: s.debts.amount })
-    .from(s.installmentPlans)
-    .leftJoin(s.paymentMethods, eq(s.installmentPlans.paymentMethodId, s.paymentMethods.id))
-    .leftJoin(s.debts, eq(s.installmentPlans.debtId, s.debts.id))
-    .where(eq(s.installmentPlans.userId, userId));
-
   const now = currentMonth();
+  const [rows, paidCards] = await Promise.all([
+    db
+      .select({ plan: s.installmentPlans, method: s.paymentMethods.name, debtAmount: s.debts.amount })
+      .from(s.installmentPlans)
+      .leftJoin(s.paymentMethods, eq(s.installmentPlans.paymentMethodId, s.paymentMethods.id))
+      .leftJoin(s.debts, eq(s.installmentPlans.debtId, s.debts.id))
+      .where(eq(s.installmentPlans.userId, userId)),
+    paidCardStatements(userId, now),
+  ]);
+
   const schedule = new Map<string, number>();
   for (let i = 0; i < monthsAhead; i++) schedule.set(addMonths(now, i), 0);
 
   const plans = rows
     .map(({ plan, method, debtAmount }) => {
       const months = Array.from({ length: plan.installments }, (_, i) => addMonths(plan.firstMonth, i));
-      const pending = months.filter((m) => m >= now);
+      // Las cuotas de meses anteriores ya están pagas. La del mes actual, cuando se marca
+      // pagado el resumen de esa tarjeta: ahí baja una cuota (y si era la última, termina).
+      const statementPaid = plan.paymentMethodId != null && paidCards.has(plan.paymentMethodId);
+      const pending = months.filter((m) => m > now || (m === now && !statementPaid));
       const perInstallment = plan.totalAmount == null ? null : Math.round(plan.totalAmount / plan.installments);
       if (perInstallment != null && plan.currency === "ARS") {
         for (const m of pending) if (schedule.has(m)) schedule.set(m, schedule.get(m)! + perInstallment);

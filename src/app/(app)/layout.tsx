@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { NavigationLoader } from "@/components/navigation-loader";
 import { CaptureBell } from "@/components/capture-bell";
 import { Nav } from "@/components/nav";
+import { NoticeHost } from "@/components/notice";
 import { currentUserId, requireSession } from "@/lib/auth";
 import { today } from "@/lib/format";
 import { activeCategories, activeMethods, debtPeople, expenseSuggestions, pendingCaptures } from "@/lib/queries";
@@ -43,6 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <NavigationLoader />
       </Suspense>
       <Nav options={options} captures={captures} />
+      <NoticeHost />
       <main className="mx-auto w-full max-w-3xl px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-12 md:pl-64 md:pr-8 md:max-w-none">
         <div className="relative mx-auto max-w-3xl">
           {/* En el celular no hay barra superior: la campanita va arriba a la derecha, a la altura del título. */}

@@ -5,7 +5,8 @@ import { monthName } from "@/lib/format";
 
 export function PageTitle({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <header className="mb-5 flex min-h-11 items-center justify-between gap-3">
+    // En el celular la campanita va arriba a la derecha: el título le deja lugar.
+    <header className="mb-5 flex min-h-11 items-center justify-between gap-3 pr-10 md:pr-0">
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       {action}
     </header>

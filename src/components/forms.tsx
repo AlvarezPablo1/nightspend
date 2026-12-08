@@ -16,6 +16,7 @@ import {
 import type { ActionResult } from "@/app/actions";
 import { money, parseMoney, shortDate } from "@/lib/format";
 import { LoadingOverlay } from "./loading-overlay";
+import { showNotice } from "./notice";
 
 type ServerAction = (form: FormData) => Promise<ActionResult>;
 
@@ -229,6 +230,7 @@ export function ActionForm({
         setError(null);
         if (resetOnSuccess) form.reset();
         sheet?.close();
+        if (result?.notice) showNotice(result.notice);
         onSuccess?.();
       } catch (err) {
         // redirect() viaja como excepción y Next lo maneja solo.

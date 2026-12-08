@@ -25,7 +25,10 @@ import {
   signUserSession,
 } from "@/lib/session";
 
-export type ActionResult = { error?: string; ok?: boolean } | void;
+export type ActionResult = { error?: string; ok?: boolean; notice?: string } | void;
+
+/** Lo que una acción puede devolver: una ruta a la que ir, o un aviso para mostrar. */
+type ActionOutcome = string | { notice: string } | void;
 
 class FormError extends Error {}
 
@@ -33,20 +36,20 @@ class FormError extends Error {}
  * Envuelve una acción: exige sesión, le pasa el usuario dueño de los datos, traduce
  * errores, refresca la UI y redirige si la acción devuelve una ruta.
  */
-function action(fn: (form: FormData, userId: number) => Promise<string | void>) {
+function action(fn: (form: FormData, userId: number) => Promise<ActionOutcome>) {
   return async (form: FormData): Promise<ActionResult> => {
     const userId = await currentUserId();
-    let destination: string | void;
+    let outcome: ActionOutcome;
     try {
-      destination = await fn(form, userId);
+      outcome = await fn(form, userId);
     } catch (e) {
       if (e instanceof FormError) return { error: e.message };
       throw e;
     }
     revalidatePath("/", "layout");
     // Si la acción borró lo que se estaba viendo, hay que salir de esa página.
-    if (destination) redirect(destination, RedirectType.replace);
-    return { ok: true };
+    if (typeof outcome === "string") redirect(outcome, RedirectType.replace);
+    return { ok: true, notice: outcome?.notice };
   };
 }
 
@@ -612,7 +615,35 @@ export const payRecurring = action(async (f, userId) => {
         .where(mine(s.recurrings, recurringId, userId));
     }
   });
+
+  // Pagar el resumen de una tarjeta baja una cuota de cada compra en cuotas de esa tarjeta.
+  if (!rec.createsExpense && paymentMethodId) {
+    const notice = await statementNotice(userId, paymentMethodId, period);
+    if (notice) return { notice };
+  }
 });
+
+/** Junta "A", "A y B", "A, B y C". */
+const listOf = (items: string[]) =>
+  items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
+
+/** Aviso al pagar un resumen: cuántas compras bajaron una cuota y cuáles terminaron. */
+async function statementNotice(userId: number, methodId: number, period: string) {
+  if (!isMonth(period)) return null;
+  const plans = await db
+    .select({ description: s.installmentPlans.description, firstMonth: s.installmentPlans.firstMonth, installments: s.installmentPlans.installments })
+    .from(s.installmentPlans)
+    .where(and(eq(s.installmentPlans.userId, userId), eq(s.installmentPlans.paymentMethodId, methodId)));
+  // Las compras que tenían una cuota en el mes del resumen.
+  const due = plans.filter((p) => p.firstMonth <= period && addMonths(p.firstMonth, p.installments - 1) >= period);
+  if (due.length === 0) return null;
+  const finished = due.filter((p) => addMonths(p.firstMonth, p.installments - 1) === period).map((p) => p.description);
+  const lowered = due.length - finished.length;
+  const parts: string[] = [];
+  if (lowered > 0) parts.push(lowered === 1 ? "Bajó una cuota de 1 compra." : `Bajó una cuota de ${lowered} compras.`);
+  if (finished.length > 0) parts.push(`Terminaste de pagar ${listOf(finished)}.`);
+  return parts.join(" ");
+}
 
 export const undoRecurringPayment = action(async (f, userId) => {
   const [payment] = await db
