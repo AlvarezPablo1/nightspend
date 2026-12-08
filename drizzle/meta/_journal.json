@@ -50,6 +50,13 @@
       "when": 1796067128248,
       "tag": "0006_avisos_push",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796689832265,
+      "tag": "0007_descuento_resumen",
+      "breakpoints": true
     }
   ]
 }

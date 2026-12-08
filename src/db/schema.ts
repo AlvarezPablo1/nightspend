@@ -172,6 +172,9 @@ export const recurringPayments = pgTable(
     expenseId: integer("expense_id").references(() => expenses.id, {
       onDelete: "set null",
     }),
+    // Al pagar un resumen de tarjeta: cuánto se le descontó al resumen por las compras que
+    // terminaron. Deshacer el pago lo devuelve.
+    statementRelief: money("statement_relief").notNull().default(0),
   },
   (t) => [unique().on(t.recurringId, t.period), index("recurring_payments_user_idx").on(t.userId)],
 );

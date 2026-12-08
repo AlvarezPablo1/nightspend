@@ -13,7 +13,7 @@ import { newCaptureToken } from "@/lib/capture";
 import { createStarterData } from "@/lib/starter-data";
 import { createGuest, destroyGuest, GuestLimitError, guestModeEnabled } from "@/lib/guest";
 import { isDollarType, lookupRate, type RateSide } from "@/lib/dollar";
-import { addMonths, currentMonth, isDate, isMonth, parseMoney, today } from "@/lib/format";
+import { addMonths, currentMonth, isDate, isMonth, money, parseMoney, today } from "@/lib/format";
 import { claimOwnerData, isUnclaimedOwnerEmail } from "@/lib/owner-claim";
 import { hashPassword, normalizeEmail, passwordProblem, verifyAgainstNothing, verifyPassword } from "@/lib/password";
 import { clearAttempts, clientIp, isLimited, recordAttempt } from "@/lib/rate-limit";
@@ -617,8 +617,23 @@ export const payRecurring = action(async (f, userId) => {
   });
 
   // Pagar el resumen de una tarjeta baja una cuota de cada compra en cuotas de esa tarjeta.
+  // Las que terminan dejan de cobrarse: su cuota se descuenta del monto del resumen.
   if (!rec.createsExpense && paymentMethodId) {
-    const notice = await statementNotice(userId, paymentMethodId, period);
+    const { due, finished } = await statementPlans(userId, paymentMethodId, period);
+    // Nunca por debajo de cero; lo que se descuenta de verdad queda anotado en el pago.
+    const relief = Math.min(rec.amount, statementRelief(finished, rec.currency));
+    let newAmount: number | null = null;
+    if (relief > 0) {
+      newAmount = rec.amount - relief;
+      await db.transaction(async (tx) => {
+        await tx.update(s.recurrings).set({ amount: newAmount! }).where(mine(s.recurrings, recurringId, userId));
+        await tx
+          .update(s.recurringPayments)
+          .set({ statementRelief: relief })
+          .where(and(eq(s.recurringPayments.recurringId, recurringId), eq(s.recurringPayments.period, period)));
+      });
+    }
+    const notice = statementNotice(due.length, finished, newAmount, rec.currency);
     if (notice) return { notice };
   }
 });
@@ -627,21 +642,40 @@ export const payRecurring = action(async (f, userId) => {
 const listOf = (items: string[]) =>
   items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
 
-/** Aviso al pagar un resumen: cuántas compras bajaron una cuota y cuáles terminaron. */
-async function statementNotice(userId: number, methodId: number, period: string) {
-  if (!isMonth(period)) return null;
+/**
+ * Las compras en cuotas de una tarjeta que tienen una cuota en el mes del resumen, y entre
+ * ellas las que pagan ahí su última cuota.
+ */
+async function statementPlans(userId: number, methodId: number, period: string) {
+  if (!isMonth(period)) return { due: [], finished: [] };
   const plans = await db
-    .select({ description: s.installmentPlans.description, firstMonth: s.installmentPlans.firstMonth, installments: s.installmentPlans.installments })
+    .select()
     .from(s.installmentPlans)
     .where(and(eq(s.installmentPlans.userId, userId), eq(s.installmentPlans.paymentMethodId, methodId)));
-  // Las compras que tenían una cuota en el mes del resumen.
-  const due = plans.filter((p) => p.firstMonth <= period && addMonths(p.firstMonth, p.installments - 1) >= period);
-  if (due.length === 0) return null;
-  const finished = due.filter((p) => addMonths(p.firstMonth, p.installments - 1) === period).map((p) => p.description);
-  const lowered = due.length - finished.length;
+  const lastMonth = (p: (typeof plans)[number]) => addMonths(p.firstMonth, p.installments - 1);
+  const due = plans.filter((p) => p.firstMonth <= period && lastMonth(p) >= period);
+  return { due, finished: due.filter((p) => lastMonth(p) === period) };
+}
+
+/** Lo que deja de cobrarse en el resumen: la cuota de cada compra que terminó, en su moneda. */
+const statementRelief = (finished: (typeof s.installmentPlans.$inferSelect)[], currency: Currency) =>
+  finished
+    .filter((p) => p.totalAmount != null && p.currency === currency)
+    .reduce((sum, p) => sum + Math.round(p.totalAmount! / p.installments), 0);
+
+/** Aviso al pagar un resumen: cuántas compras bajaron una cuota, cuáles terminaron y cuánto queda el resumen. */
+function statementNotice(
+  dueCount: number,
+  finished: (typeof s.installmentPlans.$inferSelect)[],
+  newAmount: number | null,
+  currency: Currency,
+) {
+  if (dueCount === 0) return null;
+  const lowered = dueCount - finished.length;
   const parts: string[] = [];
   if (lowered > 0) parts.push(lowered === 1 ? "Bajó una cuota de 1 compra." : `Bajó una cuota de ${lowered} compras.`);
-  if (finished.length > 0) parts.push(`Terminaste de pagar ${listOf(finished)}.`);
+  if (finished.length > 0) parts.push(`Terminaste de pagar ${listOf(finished.map((p) => p.description))}.`);
+  if (newAmount != null) parts.push(`Desde el mes que viene, el resumen baja a ${money(newAmount, currency)}.`);
   return parts.join(" ");
 }
 
@@ -654,6 +688,13 @@ export const undoRecurringPayment = action(async (f, userId) => {
   await db.transaction(async (tx) => {
     await tx.delete(s.recurringPayments).where(mine(s.recurringPayments, payment.id, userId));
     if (payment.expenseId) await tx.delete(s.expenses).where(mine(s.expenses, payment.expenseId, userId));
+    // Si al pagar el resumen se le descontaron compras que terminaban, vuelven a sumarse.
+    if (payment.statementRelief > 0) {
+      await tx
+        .update(s.recurrings)
+        .set({ amount: sql`${s.recurrings.amount} + ${payment.statementRelief}` })
+        .where(mine(s.recurrings, payment.recurringId, userId));
+    }
   });
 });
 

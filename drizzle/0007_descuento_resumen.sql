@@ -1,0 +1,1 @@
+ALTER TABLE "recurring_payments" ADD COLUMN "statement_relief" bigint DEFAULT 0 NOT NULL;
