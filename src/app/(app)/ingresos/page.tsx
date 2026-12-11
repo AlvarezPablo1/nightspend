@@ -13,8 +13,8 @@ import { Empty, MonthNav, PageTitle, SectionTitle, Stat } from "@/components/ui"
 import { db } from "@/db";
 import { expenses, incomes, recurringIncomes } from "@/db/schema";
 import { currentUserId } from "@/lib/auth";
-import { currentMonth, isMonth, money, moneyInput, monthRange, shortDate, today } from "@/lib/format";
-import { availableMonths, incomesFor, totalForRange } from "@/lib/queries";
+import { currentMonth, isMonth, money, moneyInput, monthName, monthRange, shortDate, today } from "@/lib/format";
+import { availableMonths, carryOver, incomesFor, totalForRange } from "@/lib/queries";
 import { ensureRecurringIncomes, payDate } from "@/lib/recurring-incomes";
 
 type Income = Awaited<ReturnType<typeof incomesFor>>[number];
@@ -124,7 +124,7 @@ export default async function IncomePage({ searchParams }: { searchParams: Promi
   if (param && !months.includes(param)) redirect("/ingresos");
   const month = isMonth(param) ? param : currentMonth();
   const { from, to } = monthRange(month);
-  const [{ failed }, list, spent, jobs, usedOrigins] = await Promise.all([
+  const [{ failed }, list, spent, jobs, usedOrigins, carried] = await Promise.all([
     ensureRecurringIncomes(userId),
     incomesFor(userId, month),
     totalForRange(userId, expenses, from, to),
@@ -138,6 +138,8 @@ export default async function IncomePage({ searchParams }: { searchParams: Promi
       .from(incomes)
       .where(eq(incomes.userId, userId))
       .orderBy(sql`1`),
+    // Lo que sobró de los meses anteriores, igual que en "Te queda disponible" de Inicio.
+    carryOver(userId, month),
   ]);
   const origins = usedOrigins.map((o) => o.origin);
   const total = list.reduce((sum, i) => sum + i.amountArs, 0);
@@ -158,7 +160,15 @@ export default async function IncomePage({ searchParams }: { searchParams: Promi
       <MonthNav month={month} months={months} href={(m) => `/ingresos?mes=${m}`} />
       <div className="mt-2 mb-4 grid grid-cols-2 gap-3">
         <Stat label="Ingresos" value={money(total)} />
-        <Stat label="Balance" value={money(total - spent)} hint={`Gastaste ${money(spent)}`} />
+        <Stat
+          label="Balance"
+          value={money(carried.amount + total - spent)}
+          hint={
+            carried.amount > 0
+              ? `Con ${money(carried.amount)} que te sobró de ${monthName(carried.from, false)}. Gastaste ${money(spent)}`
+              : `Gastaste ${money(spent)}`
+          }
+        />
       </div>
 
       {failed.length > 0 && (
