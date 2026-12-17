@@ -57,6 +57,13 @@
       "when": 1796689832265,
       "tag": "0007_descuento_resumen",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797465503318,
+      "tag": "0008_resumen_de_tarjeta",
+      "breakpoints": true
     }
   ]
 }

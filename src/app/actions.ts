@@ -564,6 +564,7 @@ export const saveRecurring = action(async (f, userId) => {
     dueMonth,
     dueNote: optional(f, "dueNote"),
     createsExpense: str(f, "reminderOnly") !== "on",
+    cardStatement: str(f, "cardStatement") === "on",
   };
   if (str(f, "id")) await db.update(s.recurrings).set(values).where(mine(s.recurrings, id(f), userId));
   else await db.insert(s.recurrings).values({ ...values, userId });
@@ -618,7 +619,8 @@ export const payRecurring = action(async (f, userId) => {
 
   // Pagar el resumen de una tarjeta baja una cuota de cada compra en cuotas de esa tarjeta.
   // Las que terminan dejan de cobrarse: su cuota se descuenta del monto del resumen.
-  if (!rec.createsExpense && paymentMethodId) {
+  // Un "solo recordatorio" es, por cómo se usa, el resumen de la tarjeta.
+  if ((rec.cardStatement || !rec.createsExpense) && paymentMethodId) {
     const { due, finished } = await statementPlans(userId, paymentMethodId, period);
     // Nunca por debajo de cero; lo que se descuenta de verdad queda anotado en el pago.
     const relief = Math.min(rec.amount, statementRelief(finished, rec.currency));

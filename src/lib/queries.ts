@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import { lookupRate } from "./dollar";
@@ -189,8 +189,8 @@ export async function recurringStatus(userId: number, month: string) {
 export type Plan = Awaited<ReturnType<typeof installmentStatus>>["plans"][number];
 
 /**
- * Tarjetas cuyo resumen de `month` ya se marcó como pagado. El resumen es un fijo de tipo
- * recordatorio (no genera gasto) asociado a la tarjeta por su medio de pago.
+ * Tarjetas cuyo resumen de `month` ya se marcó como pagado. El resumen es el fijo marcado
+ * como resumen de tarjeta, asociado a la tarjeta por su medio de pago.
  */
 export async function paidCardStatements(userId: number, month: string) {
   const rows = await db
@@ -201,7 +201,8 @@ export async function paidCardStatements(userId: number, month: string) {
       and(
         eq(s.recurringPayments.userId, userId),
         eq(s.recurringPayments.period, month),
-        eq(s.recurrings.createsExpense, false),
+        // Un "solo recordatorio" es, por cómo se usa, el resumen de la tarjeta.
+        or(eq(s.recurrings.cardStatement, true), eq(s.recurrings.createsExpense, false)),
       ),
     );
   return new Set(rows.flatMap((r) => (r.methodId == null ? [] : [r.methodId])));
@@ -307,12 +308,20 @@ export async function monthAvailability(userId: number) {
   const purchasedNow = new Set(purchases.map((p) => p.id));
 
   const pendingFixed = recurrings.filter((r) => r.frequency === "mensual" && !r.payment && r.createsExpense);
+  // Tarjetas cuyo resumen genera gasto: el resumen ya incluye sus cuotas (como fijo pendiente
+  // mientras no se paga, como gasto cuando se paga), así que las cuotas no se restan aparte.
+  const statementCards = new Set(
+    recurrings.flatMap((r) =>
+      r.cardStatement && r.createsExpense && r.paymentMethodId != null ? [r.paymentMethodId] : [],
+    ),
+  );
   const dueInstallments = plans.filter(
     (p) =>
       p.firstMonth <= month &&
       p.lastMonth >= month &&
       p.perInstallment != null &&
-      !(p.expenseId && purchasedNow.has(p.expenseId)),
+      !(p.expenseId && purchasedNow.has(p.expenseId)) &&
+      !(p.paymentMethodId != null && statementCards.has(p.paymentMethodId)),
   );
 
   const usesDollars = [...pendingFixed, ...dueInstallments].some((item) => item.currency === "USD");

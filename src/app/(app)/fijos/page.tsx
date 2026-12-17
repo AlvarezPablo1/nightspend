@@ -68,13 +68,29 @@ function RecurringFields({
       <label className="flex items-start gap-3 text-sm">
         <input
           type="checkbox"
+          name="cardStatement"
+          defaultChecked={item?.cardStatement ?? false}
+          className="mt-0.5 h-5 w-5 accent-primary"
+        />
+        <span>
+          Es el resumen de la tarjeta del medio de pago.
+          <span className="block text-xs text-muted">
+            Al pagarlo bajan las cuotas de esa tarjeta. Si genera gasto, el disponible resta el resumen en vez de las cuotas.
+          </span>
+        </span>
+      </label>
+      <label className="flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
           name="reminderOnly"
           defaultChecked={item ? !item.createsExpense : false}
           className="mt-0.5 h-5 w-5 accent-primary"
         />
         <span>
           Solo recordatorio: no suma como gasto al pagarlo.
-          <span className="block text-xs text-muted">Usalo para el resumen de la tarjeta, porque esas compras ya se cargan una por una.</span>
+          <span className="block text-xs text-muted">
+            Para el resumen de la tarjeta si cargás las compras con tarjeta una por una: así no se cuentan dos veces.
+          </span>
         </span>
       </label>
     </>

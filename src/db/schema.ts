@@ -153,6 +153,9 @@ export const recurrings = pgTable(
     // false para el resumen de tarjeta: las compras ya se cargaron una por una,
     // así que pagar el resumen es un recordatorio y no suma como gasto.
     createsExpense: boolean("creates_expense").notNull().default(true),
+    // Es el resumen de la tarjeta de su medio de pago: pagarlo baja las cuotas de esa tarjeta.
+    // Si además genera gasto, el resumen ya incluye las cuotas y no se restan aparte.
+    cardStatement: boolean("card_statement").notNull().default(false),
     active: boolean().notNull().default(true),
   },
   (t) => [index("recurrings_user_idx").on(t.userId)],
